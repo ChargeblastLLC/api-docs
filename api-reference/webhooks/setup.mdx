@@ -377,7 +377,9 @@ When the disputed transaction occurred. The source and precision depend on the a
   type="string"
   placeholder="CE"
 >
-Deflection product: `CE` (Consumer Clarity) or `FPT`.
+Deflection product: `CE` (Compelling Evidence 3.0) or `FPT` (First Party Trust).
+
+`type` names the deflection product, not the network it arrived through. Consumer Clarity is a source network (`CC`), not a deflection type, and the webhook payload does not carry the source network.
 </ResponseField>
 <ResponseField
   name="status"

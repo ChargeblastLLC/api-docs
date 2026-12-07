@@ -19,7 +19,7 @@ Deflections automatically block chargebacks using Visa's pre-dispute programs:
 
 <CardGroup cols={2}>
   <Card title="Compelling Evidence 3.0 (CE3.0)" icon="file-certificate">
-    When a cardholder disputes a transaction, Visa checks if the same device, IP address, or email was used for previous undisputed purchases. If compelling evidence exists, the chargeback is blocked automatically.
+    When a cardholder disputes a transaction, Visa checks if the same device, IP address, or email was used for that cardholder's previous undisputed purchases. If compelling evidence exists, the chargeback is blocked automatically. This history check applies to CE3.0 only — see [Do I need purchase history or a subscription?](#do-i-need-purchase-history-or-a-subscription).
   </Card>
   <Card title="First Party Trust (FPT)" icon="user-check">
     Similar to CE3.0, but also uses billing/shipping address matching for even stronger fraud prevention.
@@ -46,6 +46,19 @@ To enable deflections, you must provide certain data fields with your transactio
 <Note>
 The more fields you provide, the higher your deflection rate. FPT requires all fields including address; CE3.0 requires phone, IP, and email.
 </Note>
+
+---
+
+## Do I need purchase history or a subscription?
+
+**No.** Chargeblast does not require a subscription product, a recurring customer base, or a minimum number of transactions per customer. One-off product funnels are eligible.
+
+What changes between a one-off funnel and a recurring one is *which* benefit you get most of, not whether you are eligible:
+
+- **Digital Receipts need no purchase history.** When an issuer, call centre, or banking app looks up a transaction, Chargeblast answers from the data you uploaded for that transaction. This works on a customer's first and only order.
+- **CE3.0 is the part that leans on repeat purchases.** It matches the disputed transaction against the same cardholder's previous undisputed purchases by device, IP address, or email. On a one-off funnel it has fewer prior purchases to match; on a recurring base it has more.
+
+So capture IP address (and the other qualifying fields) on every funnel, including funnels that sell a single non-recurring product. Every order then answers Digital Receipt lookups straight away, and builds the history that CE3.0 can use if that customer buys again.
 
 ---
 
