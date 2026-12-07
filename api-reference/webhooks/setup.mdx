@@ -273,18 +273,18 @@ Metadata on the matched transaction, when your processor sent any.
 Sub-account or MID that the matched transaction settled under.
 </ResponseField>
 <ResponseField
-  name="networkReasonCode"
-  type="string"
-  placeholder="10.4"
->
-The card network's reason code for the dispute (for example Visa `13.1` or Mastercard `4853`). Left out when the network sent none.
-</ResponseField>
-<ResponseField
   name="networkId"
   type="string"
   placeholder="542418161516789787"
 >
 The card network transaction ID for the disputed transaction. Useful for matching the alert against the network transaction ID your payment processor reports. **Optional** — only present when the alert network provides it, so keep fallback matching on `arn`, `authCode`, card, amount, and `transactionDate`.
+</ResponseField>
+<ResponseField
+  name="networkReasonCode"
+  type="string"
+  placeholder="10.4"
+>
+The card network's reason code for the dispute (for example Visa `13.1` or Mastercard `4853`). Left out when the network sent none.
 </ResponseField>
 <ResponseField
   name="notes"
