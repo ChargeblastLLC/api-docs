@@ -120,6 +120,57 @@ For information on **RDR** (Visa's acquirer-side product), see the [RDR Endpoint
 
 ---
 
+## Autoresolve
+
+Your account's autoresolve setting decides whether Chargeblast answers `Resolved` on every Ethoca and CDRN alert for you. When it is on, you cannot decline those alerts through the API. When it is off, an unanswered alert stays `WIP`; Chargeblast never declines an alert for you. See [Autoresolve](/guides/autoresolve).
+
+---
+
+## Refund rules
+
+Refund rules let Chargeblast refund a matched alert for you. They refund only through a payment processor connected to Chargeblast, on the sale Chargeblast matched the alert to. They never refund a sale on a processor Chargeblast does not read, and they never refund RDR alerts, which Visa refunds itself.
+
+---
+
+## Processors Chargeblast does not read
+
+Some merchants connect one or more processors to Chargeblast and also take payments through a processor Chargeblast does not read (for example, a virtual terminal with no Chargeblast integration). Alerts for those sales still arrive, as long as the descriptor and, for RDR, the BIN and CAID are enrolled. Chargeblast cannot match them to a sale, and refund rules cannot refund them, so you handle them yourself with the [Pull Data](#choose-your-integration-path) path. Alerts for your connected processors keep working as before.
+
+### Find the alerts you must handle
+
+Poll [Fetch Alerts](/api-reference/alerts/fetch-alerts) for Ethoca and CDRN alerts that have no matched sale and no answer yet:
+
+```bash
+GET /api/v3/alerts?filter[type]=Ethoca,CDRN&filter[isMatched]=false&filter[status]=WIP
+```
+
+- `filter[isMatched]=false` leaves out alerts Chargeblast matched to a sale on a connected processor.
+- `filter[status]=WIP` leaves out alerts that already have an answer.
+
+For each alert, look up the sale in the other processor using the card, amount, date, auth code and ARN. If you find it, refund it there and call [Update Alert](/api-reference/alerts/update-alert) with `Resolved`. If it was already refunded, send `AlreadyRefunded`. To decline, send a decline code from [Reason Codes](/reference/reason-codes#decline-codes).
+
+<Note>
+If [autoresolve](/guides/autoresolve) is on, Chargeblast has already answered these alerts `Resolved`, so `filter[status]=WIP` returns nothing. Poll with `filter[isMatched]=false` alone, refund each sale in the other processor, and do not call Update Alert: the alert is already answered.
+</Note>
+
+### Use webhooks with these alerts
+
+- [`alert.created`](/api-reference/webhooks/webhook-events#alert-created) fires for every new Ethoca and CDRN alert, matched or not. Use it to start handling the alert.
+- [`alert.updated`](/api-reference/webhooks/webhook-events#alert-updated) fires only for alerts matched to a sale. It **never fires** for alerts from a processor Chargeblast does not read, so do not wait for it.
+- [`alert.will_expire`](/api-reference/webhooks/webhook-events#alert-will_expire) fires once for an Ethoca or CDRN alert that is still `WIP` and has no matched sale. Use it as a safety net for alerts you missed.
+
+### RDR on a processor Chargeblast does not read
+
+Visa answers [RDR](/reference/alert-types#alert-networks) alerts with your RDR rules and refunds the cardholder itself. Chargeblast cannot see refunds made on a processor it does not read, so an RDR alert can resolve a sale you already refunded there. When an alert has `subprovider` `RDR` and `reasonCode` `Resolved`, the cardholder already has their money back: **do not refund that sale again** in the other processor, and mark it as refunded there so nobody else does.
+
+`Resolved` on an RDR alert refunds the cardholder the full amount, even when you already refunded the sale yourself. If you answer RDR through the [RDR Endpoint](/api-reference/getting-started/rdr-endpoint), check your refund records in the other processor before you answer:
+
+- Not refunded: answer `Resolved`.
+- Fully refunded: answer `Declined`. The dispute continues as a chargeback, which you can fight with proof of the refund.
+- Partly refunded: `Resolved` refunds the full amount again, so the cardholder gets back more than they paid. Decide with your own refund policy.
+
+---
+
 ## API Reference
 
 | Endpoint | Description |
@@ -136,5 +187,6 @@ For information on **RDR** (Visa's acquirer-side product), see the [RDR Endpoint
 ## Related
 
 - [Reason Codes Reference](/reference/reason-codes) — Full list of codes and when to use them
+- [Autoresolve](/guides/autoresolve) — What the autoresolve setting does to your alerts
 - [RDR Endpoint](/api-reference/getting-started/rdr-endpoint) — Visa's acquirer-side dispute resolution
 - [Refund Endpoint](/api-reference/getting-started/refund-endpoint) — Legacy automated refund processing (deprecated)
