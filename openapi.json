@@ -3555,6 +3555,11 @@
                         "format": "double",
                         "description": "Amount credited back for the alert, in USD. $139.38 will be represented as 139.38. Omitted until the credit is approved and issued."
                     },
+                    "apiOrderId": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The order id you sent through the Orders API for the matched sale, when the match combined that order with the processor charge of the same sale. The processor charge id stays the primary id of the match. Omitted for every other match."
+                    },
                     "arn": {
                         "description": "Acquirer Reference Number, unique identifier for the transaction.",
                         "nullable": true,
@@ -4137,6 +4142,11 @@
                         "nullable": true,
                         "format": "double",
                         "description": "Amount credited back for the alert, in USD. $139.38 will be represented as 139.38. Omitted until the credit is approved and issued."
+                    },
+                    "apiOrderId": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The order id you sent through the Orders API for the matched sale, when the match combined that order with the processor charge of the same sale. The processor charge id stays the primary id of the match. Omitted for every other match."
                     },
                     "creditAppealed": {
                         "type": "boolean",
