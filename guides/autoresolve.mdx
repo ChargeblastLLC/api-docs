@@ -1,0 +1,54 @@
+---
+title: "Autoresolve"
+description: "What the autoresolve setting does to Ethoca and CDRN alerts, and what happens to alerts when it is off."
+icon: "wand-magic-sparkles"
+---
+
+## Overview
+
+Autoresolve is an account setting. When it is on, Chargeblast answers `Resolved` on every Ethoca and CDRN alert for you, usually within seconds of the alert arriving. When it is off, Chargeblast leaves each alert open for you or your refund rules to answer.
+
+Autoresolve only sends the answer to the card network. **It does not refund the sale.** `Resolved` tells the issuer that the cardholder will get a refund, so you still have to refund every alert that autoresolve answers. See [Refunding Alerts](/reference/refunding-alerts).
+
+---
+
+## When autoresolve is on
+
+- **Every Ethoca and CDRN alert is answered `Resolved`**, usually about 10 seconds after it arrives. A check every minute catches any Ethoca alert still at `WIP`. When an Ethoca alert matches a sale on a connected processor, Chargeblast first waits for your [refund rules](/guides/alerts-implementation#refund-rules) to run on it.
+- **You cannot decline these alerts.** By the time your system sees the alert, it is already `Resolved`. A call to [Update Alert](/api-reference/alerts/update-alert) with another [reason code](/reference/reason-codes) returns `409 Conflict`, because an alert can only be actioned once.
+- **It covers the whole account.** Every descriptor and every payment processor on the account is included. You cannot turn it on for one processor and off for another.
+- **It is on unless it was turned off.** An account that never set autoresolve is treated as having it on.
+
+<Warning>
+If you want to decline some alerts through the API, autoresolve must be off. With autoresolve on, your [Update Alert](/api-reference/alerts/update-alert) calls return `409 Conflict`.
+</Warning>
+
+## When autoresolve is off
+
+- An alert that nobody answers **stays `WIP`**. Chargeblast never declines an alert because it was not answered.
+- You answer each alert with [Update Alert](/api-reference/alerts/update-alert), or your refund rules answer it after a refund on a connected processor (see [Refund rules](/guides/alerts-implementation#refund-rules)).
+- An alert still at `WIP` when the card network's response window closes gets no answer, and the issuer can go ahead with a chargeback. Answer alerts within 48 hours (see [Reason Codes](/reference/reason-codes#best-practices)).
+- To find the alerts you still have to answer, call [Fetch Alerts](/api-reference/alerts/fetch-alerts) with `filter[status]=WIP`.
+
+---
+
+## What autoresolve does not change
+
+| Alert type | Effect of autoresolve |
+|------------|----------------------|
+| `Ethoca`, `CDRN` | Answered `Resolved` when on. Left at `WIP` when off. |
+| `RDR` | None. Visa decides RDR alerts with your RDR rules, whether autoresolve is on or off. See [RDR on a processor Chargeblast does not read](/guides/alerts-implementation#rdr-on-a-processor-chargeblast-does-not-read). |
+| `TC40`, `SAFE` | None. These are fraud reports and need no answer. See [Alert Types](/reference/alert-types). |
+
+## Checking or changing the setting
+
+Chargeblast sets autoresolve for your account. To check it or change it, contact your account manager or [support@chargeblast.io](mailto:support@chargeblast.io).
+
+---
+
+## Related
+
+- [Alerts Implementation](/guides/alerts-implementation) — Push and Pull integration paths
+- [Update Alert](/api-reference/alerts/update-alert) — Action an alert with a reason code
+- [Reason Codes](/reference/reason-codes) — What `Resolved` and each decline code mean
+- [Refunding Alerts](/reference/refunding-alerts) — Your refund duty for Ethoca and CDRN alerts

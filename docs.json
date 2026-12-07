@@ -50,6 +50,7 @@
         "pages": [
           "guides/implementation-overview",
           "guides/alerts-implementation",
+          "guides/autoresolve",
           "guides/deflections-implementation"
         ]
       },
