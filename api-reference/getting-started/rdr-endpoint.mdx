@@ -17,8 +17,15 @@ You are able to set up custom responses for RDR via API. This is intended only t
 
 #### Endpoint Requirements
 
-**HTTP Method:** POST  
-**Header:** `X-API-Key` (Your unique API key)
+**HTTP Method:** POST
+
+**Headers:**
+
+| Header | Value |
+| --- | --- |
+| `X-API-Key` | Your unique API key |
+| `X-Event-Type` | `alert.action` |
+| `Content-Type` | `application/json` |
 
 Your endpoint should accept a POST request with the API key included in the header:
 `https://your-domain.com/your-endpoint`
@@ -29,8 +36,8 @@ You can set this URL in your account under developer settings:
 
 #### Request Body
 
-The request body will include the necessary details for determining how to action the RDR alert.
-Note your endpoint need ony return an accepted/declined response - no refund is actually performed within your implementation. Refunds for RDR are performed directly via Visa in realtime based on your response. Your endpoint must respond in 1.5 seconds.
+The request body includes the details you need to decide how to action the RDR alert.
+Your endpoint only needs to return an accepted or declined response: no refund is performed within your implementation. Refunds for RDR are performed directly via Visa in real time based on your response. Your endpoint must respond in 1.5 seconds.
 
 Here's an example request body:
 
@@ -44,13 +51,54 @@ Here's an example request body:
   "descriptor": "NIKE SHOES",
   "currency": "USD",
   "amount": 45.15, // amount (not in cents)
-  "transactionDate": "2025-11-12T00:00:00Z"
+  "transactionDate": "2025-11-12T14:03:27Z",
+  "networkId": "385112345678901" // optional, left out when the network did not send one
 }
 ```
 
+| Field | Type | Description | When we have no value |
+| --- | --- | --- | --- |
+| `amount` | number | Transaction amount in major units (`45.15`), not in cents. | `0` |
+| `currency` | string | Currency code of the transaction, for example `USD`. | `"USD"` |
+| `descriptor` | string | Payment descriptor of the transaction. | `""` |
+| `first6` | string | First 6 digits of the card (BIN). | `""` |
+| `last4` | string | Last 4 digits of the card. | `""` |
+| `authCode` | string | Authorization code of the original payment. | `""` |
+| `type` | string | `"Fraud"` when the Visa reason code is 10.4, otherwise `"NotFraud"`. | Always sent |
+| `arn` | string | Acquirer reference number of the original payment. | `""` |
+| `transactionDate` | string | Date and time of the original payment, passed through as the network sends it (ISO 8601). | `""` |
+| `networkId` | string, optional | Network transaction ID of the original payment. This is not an RDR case ID. Two RDR cases on the same payment carry the same value. | Field left out |
+
+<Note>
+  Any field except `amount`, `currency` and `type` can be an empty string. Treat
+  them as optional. `networkId` is the only field that is left out of the
+  request entirely when there is no value.
+</Note>
+
+**Matching the payment.** Look the payment up by `arn`. If `arn` is empty, look it up by `authCode` + `last4` + `amount` + `transactionDate` (and `first6` / `descriptor` if needed).
+
+**No case ID, and duplicate cases.** The request has no RDR case ID. The same payment can get more than one RDR case, sometimes seconds apart, and a retry looks the same as a new case. Dedup on `arn`, or on the fallback key above, so that a payment you already answered `Resolved` for is answered `Declined` the next time.
+
+<Warning>
+  `Resolved` makes Visa credit the cardholder the full amount through the
+  acquirer, even if you already refunded the payment on your PSP. The request
+  carries no refund status. Check your refund records before you answer:
+
+  - Not refunded: answer `Resolved`.
+  - Fully refunded: answer `Declined`. The RDR then continues as a chargeback,
+    which counts as a dispute and which you can contest with proof of the
+    earlier refund.
+  - Partially refunded: `Resolved` still credits the full amount, so decide per
+    your own refund policy.
+
+  After you answer `Resolved`, mark the payment as refunded so a second case or
+  a manual refund does not refund it again. The check must be a fast lookup in
+  your own records to fit in the 1.5 second window.
+</Warning>
+
 #### Response
 
-Your endpoint must return a response that conforms to the following payload:
+Your endpoint must return HTTP `200` with a body that conforms to the following payload:
 
 ```json
 {
@@ -60,10 +108,17 @@ Your endpoint must return a response that conforms to the following payload:
 
 The potential responses are:
 
-- Resolved - the RDR alert should be accepted - i.e. refunded by Visa.
-- Declined - the RDR alert should be rejected - i.e. turn into a chargeback.
+- `Resolved` - the RDR alert should be accepted - i.e. refunded by Visa.
+- `Declined` - the RDR alert should be rejected - i.e. turn into a chargeback.
 
-Return with a 200 status code in either scenario.
+The `action` values are case-sensitive: `"resolved"` is not accepted. Return with a `200` status code in either scenario, and never put an `action` in an error response.
+
+We treat the RDR as `Declined`, so it turns into a chargeback, when:
+
+- Your endpoint does not respond within 1.5 seconds.
+- The connection fails, including TLS errors.
+- Your endpoint returns a non-2xx status without a valid body.
+- The body does not match the payload above, for example a lowercase `"resolved"` or a missing `action`.
 
 <Info>
 See the full list of available reason codes and their descriptions in the [Reason Codes Reference](/reference/reason-codes).
