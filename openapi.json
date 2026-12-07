@@ -4579,7 +4579,7 @@
                         "items": {
                             "$ref": "#/components/schemas/ExportDeflection"
                         },
-                        "description": "Compelling Evidence / Fast Pay Thru deflections linked to the charge behind this dispute, if any."
+                        "description": "Compelling Evidence (CE) / First Party Trust (FPT) deflections linked to the charge behind this dispute, if any."
                     },
                     "submissions": {
                         "type": "array",
@@ -4867,11 +4867,11 @@
                     },
                     "type": {
                         "type": "string",
-                        "description": "Deflection type: `CE` (Compelling Evidence) or `FPT` (Fast Pay Thru)."
+                        "description": "Deflection type: `CE` (Compelling Evidence) or `FPT` (First Party Trust). This is the deflection product, not the source network — see `network`."
                     },
                     "network": {
                         "type": "string",
-                        "description": "`OI` (Order Insights) or `CC` (Consumer Clarity)."
+                        "description": "Source network the deflection came through: `OI` (Order Insights, Verifi) or `CC` (Consumer Clarity, Ethoca). Independent of `type`."
                     },
                     "status": {
                         "type": "string"
