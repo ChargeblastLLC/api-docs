@@ -50,6 +50,13 @@ Alert events (`alert.*`) and deflection events (`deflection.*`) use different JS
 ></ResponseField>
 <ResponseField name="amount" type="float" placeholder="100.65"></ResponseField>
 <ResponseField
+  name="apiOrderId"
+  type="string"
+  placeholder="order_8231"
+>
+The order id you sent through the Orders API, when the match combined that order with the processor charge of the same sale. `externalOrder` stays the processor charge id. Omitted for every other match.
+</ResponseField>
+<ResponseField
   name="attributes"
   type="object"
   placeholder='{"order_number": "#1533", "processor_id": "proc_b381c83a9bc8a93"}'
