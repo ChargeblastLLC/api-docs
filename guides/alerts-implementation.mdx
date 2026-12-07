@@ -157,7 +157,7 @@ If [autoresolve](/guides/autoresolve) is on, Chargeblast has already answered th
 
 - [`alert.created`](/api-reference/webhooks/webhook-events#alert-created) fires for every new Ethoca and CDRN alert, matched or not. Use it to start handling the alert.
 - [`alert.updated`](/api-reference/webhooks/webhook-events#alert-updated) fires only for alerts matched to a sale. It **never fires** for alerts from a processor Chargeblast does not read, so do not wait for it.
-- [`alert.will_expire`](/api-reference/webhooks/webhook-events#alert-will_expire) fires once for an Ethoca or CDRN alert that is still `WIP` and has no matched sale. Use it as a safety net for alerts you missed.
+- [`alert.will_expire`](/api-reference/webhooks/webhook-events#alert-will_expire) fires once, about 8 hours after an Ethoca or CDRN alert arrives, if the alert is still `WIP` and has no matched sale. Alerts from a processor Chargeblast does not read never have a matched sale, so they get this event if they are still unanswered at that point. Use it as a reminder for alerts you missed, with most of the 48-hour window left, not as a last warning before the deadline. With [autoresolve](/guides/autoresolve) on, these alerts are already answered, so it does not fire.
 
 ### RDR on a processor Chargeblast does not read
 

@@ -25,7 +25,7 @@ For payload field definitions and authentication, see [Webhooks](/api-reference/
 | `alert.updated` | Ethoca, CDRN, RDR, TC40, SAFE | The alert was updated in a way that should notify subscribers **and** it already has a matched charge. | **Not sent** if there is no matched charge id (unmatched alerts skip this event). |
 | `alert.refunded` | Ethoca, CDRN, RDR | The system treats the alert as refunded (or, on some Verifi paths, ingested already resolved/refunded). | **Not sent for TC40 or SAFE.** Can arrive shortly after `alert.created` when an alert is delivered already resolved. |
 | `alert.matched` | Ethoca, CDRN, RDR, TC40, SAFE | The alert is **confirmed matched** to a **single** charge. | Payload includes **match** details; same charge re-saved does not re-fire. |
-| `alert.will_expire` | Ethoca, CDRN | Fires approximately **46-48 hours before** the alert expires, for eligible **WIP** alerts that still need attention. | **RDR**, **TC40** and **SAFE** are not selected for this event. **At most once per alert** (deduped). |
+| `alert.will_expire` | Ethoca, CDRN | Fires about **8 hours after** the alert arrives, if it is still **WIP** and has **no matched sale**. | A reminder, not a warning timed to the deadline. **Not sent** for alerts with a matched sale, alerts already answered, **RDR**, **TC40** or **SAFE**. **At most once per alert** (deduped). |
 | `alert.within_refund_rules` | Ethoca, CDRN, RDR | Fires when an alert is **within** your configured **automation rules** (rules engine evaluation). | **Not sent for TC40 or SAFE.** Not every delivery implies a later `alert.refunded` - a refund attempt can still **fail** downstream. No dedupe - repeated flows could send again. |
 
 ---
@@ -81,7 +81,12 @@ Fires when the alert is **confirmed matched** to a **single** charge. The payloa
 
 ### `alert.will_expire`
 
-**Ethoca and CDRN only.** A scheduled job emits this approximately **46-48 hours before** the alert expires, for eligible **WIP** alerts that still need attention. **RDR**, **TC40** and **SAFE** are **not** included. Each alert receives this event **at most once** (deduped).
+**Ethoca and CDRN only.** Chargeblast sends this event about **8 hours after** an alert arrives, usually within 30 minutes of that mark, if the alert is still **WIP** and has **no matched sale**. It reminds you that the alert still needs an answer while most of the response window is left. It is not a last warning before the deadline: answer alerts within 48 hours of arrival (see [Reason Codes](/reference/reason-codes#best-practices)).
+
+- **Not sent** for an alert with a matched sale, even if it is still `WIP`. Find those with [`alert.matched`](#alert-matched) or with [Fetch Alerts](/api-reference/alerts/fetch-alerts) and `filter[isMatched]=true&filter[status]=WIP`.
+- **Not sent** for an alert answered in its first 8 hours, by you, a refund rule or [autoresolve](/guides/autoresolve).
+- **Not sent** for **RDR**, **TC40** or **SAFE**.
+- Each alert receives this event **at most once** (deduped).
 
 ### `alert.within_refund_rules`
 
