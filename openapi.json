@@ -4223,6 +4223,21 @@
                         "nullable": true,
                         "description": "Issuer of the card (e.g., bank or financial institution)."
                     },
+                    "matchScore": {
+                        "type": "number",
+                        "nullable": true,
+                        "format": "double",
+                        "description": "Match confidence. matchScoreSource says which transaction the score belongs to. Omitted when the alert has no match result."
+                    },
+                    "matchScoreSource": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "confirmed",
+                            "bestCandidate"
+                        ],
+                        "description": "confirmed: the score of the transaction the alert is matched to. bestCandidate: the score of the closest transaction the alert was not matched to."
+                    },
                     "merchantId": {
                         "type": "string",
                         "nullable": true,
@@ -4247,6 +4262,11 @@
                         "type": "string",
                         "nullable": true,
                         "description": "Network transaction id supplied by the card network."
+                    },
+                    "networkReasonCode": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The card network's reason code for the dispute (for example Visa 13.1 or Mastercard 4853). Omitted when the network sent none."
                     },
                     "notes": {
                         "type": "string",
