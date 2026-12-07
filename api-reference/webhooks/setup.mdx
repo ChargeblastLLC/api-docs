@@ -33,11 +33,20 @@ Event name for this delivery, for example `alert.created`, `alert.updated`, `def
 
 Alert events (`alert.*`) and deflection events (`deflection.*`) use different JSON bodies. Use the tabs below for field definitions; the example on the right switches between **Alert** and **Deflection**.
 
+The alert body is the same alert object that [Fetch Alerts](/api-reference/alerts/fetch-alerts) returns. A field with no value is left out of the body. It is not sent as `null`.
+
 <Tabs>
   <Tab title="Alert">
 
   <Expandable title="properties">
 
+<ResponseField
+  name="acquirerAction"
+  type="string"
+  placeholder="Resolved"
+>
+Action the acquirer took on the alert: `Resolved` or `Declined`. Only for RDR and other acquirer-side alerts.
+</ResponseField>
 <ResponseField
   name="alertId"
   type="string"
@@ -74,6 +83,27 @@ Dictionary of string keys and string values for optional metadata on the alert (
   placeholder="021413"
 ></ResponseField>
 <ResponseField
+  name="bin"
+  type="string"
+  placeholder="411111"
+>
+Acquiring BIN the alert was raised under. Left out when Chargeblast does not have it for the alert. See [TC40 and SAFE payloads](#tc40-and-safe-payloads).
+</ResponseField>
+<ResponseField
+  name="binDetails"
+  type="object"
+  placeholder='{"type": "credit", "prepaid": false, "brand": "Visa"}'
+>
+Issuer and BIN details for the card, when a BIN lookup succeeded.
+</ResponseField>
+<ResponseField
+  name="caid"
+  type="string"
+  placeholder="000123456789012"
+>
+Card acceptor ID (CAID) the alert was raised under. Left out when Chargeblast does not have it for the alert. See [TC40 and SAFE payloads](#tc40-and-safe-payloads).
+</ResponseField>
+<ResponseField
   name="card"
   type="string"
   placeholder="512025******9493"
@@ -83,6 +113,13 @@ Dictionary of string keys and string values for optional metadata on the alert (
   type="string"
   placeholder="Mastercard"
 ></ResponseField>
+<ResponseField
+  name="country"
+  type="string"
+  placeholder="US"
+>
+Issuing country of the card.
+</ResponseField>
 <ResponseField
   name="createdAt"
   type="string"
@@ -98,6 +135,13 @@ Dictionary of string keys and string values for optional metadata on the alert (
   type="string"
   placeholder="None"
 ></ResponseField>
+<ResponseField
+  name="creditNotes"
+  type="string"
+  placeholder=""
+>
+Notes on the credit status.
+</ResponseField>
 <ResponseField
   name="creditRequestedAt"
   type="string"
@@ -134,27 +178,79 @@ Amount credited back for the alert, in USD. Omitted until the credit is approved
   name="descriptor"
   type="string"
   placeholder="CHARGEBLASST"
-></ResponseField>
+>
+Billing descriptor for the alert. When the alert network sends none, Chargeblast uses the billing descriptor of the matched transaction. In that case the field appears only after a match.
+</ResponseField>
 <ResponseField
   name="externalOrder"
   type="string"
   placeholder="ch_0ab931c9139b0c8519c"
-></ResponseField>
+>
+ID of the matched transaction in your processor. Present only when the alert is matched (`isMatched` is `true`).
+</ResponseField>
 <ResponseField
   name="externalUrl"
   type="string"
   placeholder="https://dashboard.stripe.com/charges/ch_0ab931c9139b0c8519c"
 ></ResponseField>
 <ResponseField
+  name="funding"
+  type="string"
+  placeholder="credit"
+>
+Card funding type: credit, debit or prepaid.
+</ResponseField>
+<ResponseField
   name="id"
   type="string"
   placeholder="al_4xUCdBXVs23u03i51cpQBJ"
 ></ResponseField>
 <ResponseField
+  name="invoicedAt"
+  type="string"
+  placeholder="2024-11-01 00:00:00.000000Z"
+>
+When the alert was invoiced.
+</ResponseField>
+<ResponseField
+  name="isMatched"
+  type="bool"
+  placeholder="true"
+>
+Whether the alert is matched to a transaction. When `false`, the transaction fields (`externalOrder`, `externalUrl`, `customerId`, `customerEmail`, `metadata`, `attributes`, `mid`, `processor`) are left out and `isRefunded` is `false`.
+</ResponseField>
+<ResponseField
+  name="isRefunded"
+  type="bool"
+  placeholder="false"
+>
+Whether the matched transaction was already refunded when it was matched. Always `false` for an unmatched alert.
+</ResponseField>
+<ResponseField
   name="issuer"
   type="string"
   placeholder="Capital One, National Association"
 ></ResponseField>
+<ResponseField
+  name="match"
+  type="object"
+>
+Match details for the alert. Sent only on `alert.matched`.
+</ResponseField>
+<ResponseField
+  name="matchScore"
+  type="number"
+  placeholder="95"
+>
+Match confidence. See `matchScoreSource` for which transaction the score belongs to.
+</ResponseField>
+<ResponseField
+  name="matchScoreSource"
+  type="string"
+  placeholder="confirmed"
+>
+`confirmed`: the score of the transaction the alert is matched to. `bestCandidate`: the score of the closest transaction the alert was **not** matched to.
+</ResponseField>
 <ResponseField
   name="merchantId"
   type="string"
@@ -163,11 +259,60 @@ Amount credited back for the alert, in USD. Omitted until the credit is approved
 The individual merchant this alert belongs to. You can call the [Fetch Merchants](/api-reference/enrollment/fetch-merchants) endpoint to get all possible merchant IDs for your account.
 </ResponseField>
 <ResponseField
+  name="merchantName"
+  type="string"
+  placeholder="Chargeblast"
+>
+Merchant name registered with the alert network.
+</ResponseField>
+<ResponseField
+  name="metadata"
+  type="string"
+  placeholder=""
+>
+Metadata on the matched transaction, when your processor sent any.
+</ResponseField>
+<ResponseField
+  name="mid"
+  type="string"
+  placeholder="acct_1PqR2sT3uV4wX5yZ"
+>
+Sub-account or MID that the matched transaction settled under.
+</ResponseField>
+<ResponseField
   name="networkId"
   type="string"
   placeholder="542418161516789787"
 >
 The card network transaction ID for the disputed transaction. Useful for matching the alert against the network transaction ID your payment processor reports. **Optional** — only present when the alert network provides it, so keep fallback matching on `arn`, `authCode`, card, amount, and `transactionDate`.
+</ResponseField>
+<ResponseField
+  name="networkReasonCode"
+  type="string"
+  placeholder="10.4"
+>
+The card network's reason code for the dispute (for example Visa `13.1` or Mastercard `4853`). Left out when the network sent none.
+</ResponseField>
+<ResponseField
+  name="notes"
+  type="string"
+  placeholder=""
+>
+Notes recorded on the alert.
+</ResponseField>
+<ResponseField
+  name="origin"
+  type="string"
+  placeholder="visa"
+>
+Card network the alert came from, in lowercase (for example `visa`, `mastercard`, `discover`).
+</ResponseField>
+<ResponseField
+  name="processor"
+  type="string"
+  placeholder="Stripe"
+>
+Payment processor of the matched transaction.
 </ResponseField>
 <ResponseField
   name="provider"
@@ -180,10 +325,26 @@ The card network transaction ID for the disputed transaction. Useful for matchin
   placeholder="Resolved"
 ></ResponseField>
 <ResponseField
+  name="resolvedByApi"
+  type="bool"
+  placeholder="false"
+>
+Whether the alert was resolved through the API.
+</ResponseField>
+<ResponseField
+  name="resolvedDate"
+  type="string"
+  placeholder="2024-11-01 10:12:45.000000Z"
+>
+When the alert was resolved.
+</ResponseField>
+<ResponseField
   name="responseAction"
   type="string"
   placeholder="Accepted"
-></ResponseField>
+>
+Left out for TC40 and SAFE, which take no response.
+</ResponseField>
 <ResponseField name="site" type="string" placeholder=""></ResponseField>
 <ResponseField
   name="subprovider"
@@ -269,8 +430,11 @@ The individual merchant this deflection belongs to (same id space as alert `merc
     },
     "arn": "12345678901234567890123",
     "authCode": "ABC123",
+    "bin": "411111",
+    "caid": "000123456789012",
     "card": "123456xxxxxxx7890",
     "cardBrand": "visa",
+    "country": "US",
     "createdAt": "2024-10-31 21:57:23.601000Z",
     "creditAppealed": false,
     "creditStatus": "None",
@@ -280,10 +444,18 @@ The individual merchant this deflection belongs to (same id space as alert `merc
     "descriptor": "GENERIC TXN12345",
     "externalOrder": "ch_genericOrder789",
     "externalUrl": "https://example.com/charges/ch_genericOrder789",
+    "funding": "credit",
     "id": "al_genericId123",
+    "isMatched": true,
+    "isRefunded": false,
     "issuer": "Generic Bank, Inc.",
+    "matchScore": 95,
+    "matchScoreSource": "confirmed",
     "merchantId": "cb_genericMerchantId",
+    "mid": "acct_genericMid",
     "networkId": "542418161516789787",
+    "origin": "visa",
+    "processor": "Stripe",
     "provider": "exampleProvider",
     "reasonCode": "Resolved",
     "responseAction": "Accepted",
@@ -318,9 +490,25 @@ Chargeblast will begin emitting events to your webhook URL. Switch the example a
 
 
 <Note>
-  The `externalOrder` field is not available in the `alert.created` event.
-  Please use the `alert.updated` event if you require this field.
+  `externalOrder` and the other transaction fields are in the payload only once the alert is matched to a transaction (`isMatched` is `true`). An alert is usually not matched yet when `alert.created` is sent. If you need these fields, use `alert.matched` or `alert.updated`.
 </Note>
+
+### TC40 and SAFE payloads
+
+TC40 (Visa) and SAFE (Mastercard) fraud reports do not send `alert.created`. See [TC40 and SAFE fraud reports](/api-reference/webhooks/webhook-events#tc40-and-safe-fraud-reports). Their payload is the same alert object, but the networks send fewer fields:
+
+| Field | TC40 | SAFE |
+| --- | --- | --- |
+| `card` | Always | Always |
+| `authCode` | Almost always | Always |
+| `arn` | Almost always | Usually |
+| `bin`, `caid` | On most reports | Rarely |
+| `site` | On most reports. Holds the merchant descriptor from the fraud report. | Rarely |
+| `descriptor` | Only after a match, from the matched transaction | Only after a match, from the matched transaction |
+| `networkId` | Rarely | Rarely |
+| `responseAction` | Never | Never |
+
+A field that a report does not include is left out of the payload. To tell which merchant a report belongs to, use `merchantId`, which every alert has, not `bin` or `caid`. `subprovider` is `TC40` or `SAFE`.
 
 ### `transactionDate` precision
 
@@ -331,6 +519,7 @@ The source of `transactionDate` depends on the alert network:
 | Ethoca | The timestamp that Ethoca sends, unchanged. If Ethoca sends no valid timestamp, the field is not in the payload. |
 | CDRN | The date that CDRN sends. CDRN sends a date only, so the time is always `00:00:00Z`. |
 | RDR | The date that RDR sends, at `00:00:00Z`. If RDR sends no date, Chargeblast uses the time it received the alert. |
+| TC40 | The date of the original transaction from the Visa fraud report, not the date the report was filed or received. Most TC40 reports give a date only, at `00:00:00Z`; the rest include a time of day. If a report has no transaction date, Chargeblast uses the time it processed the report. |
 | Alerts that Chargeblast creates from your processor data (for example, Stripe early fraud warnings) | The date of the matched charge in your processor account. |
 
 <Warning>
@@ -345,13 +534,14 @@ How much time detail you actually receive depends on the alert network. Approxim
 | `DISPUTE` | Verifi (CDRN) | ~74% | ~26% | **None** |
 | `FRAUD` | Ethoca | ~66% | ~34% | under 1% |
 | `DISPUTE` | Ethoca | ~38% | ~62% | under 1% |
+| `DISPUTE` | TC40 | ~65% | ~35% | **None** |
 
 These proportions change over time. Do not hard-code them.
 
 **When matching alerts against your own transactions:**
 
 - Match on a **±1 day window**, never on an exact timestamp.
-- **Treat CDRN and RDR alerts as date-only.** If an RDR alert has a time of day, it is usually the time that Chargeblast received the alert, not the transaction time.
+- **Treat CDRN and RDR alerts, and TC40 alerts at `00:00:00Z`, as date-only.** If an RDR alert has a time of day, it is usually the time that Chargeblast received the alert, not the transaction time.
 - **Never treat `transactionDate` as millisecond-accurate**, on any network.
 - Do not use it to order or de-duplicate transactions within a single day.
 - Where you need a precise match, prefer `arn`, `authCode`, or `networkId`, and fall back to `transactionDate` together with amount and card.

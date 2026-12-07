@@ -8,7 +8,7 @@ hidden: true
 When webhooks are configured for your account, Chargeblast delivers notifications to your endpoint. Each request includes the headers and signing scheme described in [Webhooks](/api-reference/webhooks/setup), including **`X-Event-Type`**, whose value is one of the event types below.
 
 <Info>
-**Alert events:** **`alertCategory`** reflects the alert type (for example **Ethoca**, **CDRN**, **RDR**, **TC40**). Which types each alert webhook event supports is defined in the table; some events omit certain types by design.
+**Alert events:** the **`subprovider`** field in the payload is the alert type (for example **Ethoca**, **CDRN**, **RDR**, **TC40**, **SAFE**). The table shows which types each alert event is sent for. Some events are not sent for some types.
 
 **Deflection events:** payloads use the deflection body schema (not the alert schema). See [Webhooks](/api-reference/webhooks/setup#body) (Deflection tab).
 </Info>
@@ -21,12 +21,35 @@ For payload field definitions and authentication, see [Webhooks](/api-reference/
 
 | Event type | Alert types supported | Circumstance | Notes |
 |------------|----------------------|--------------|-------|
-| `alert.created` | Ethoca, CDRN, RDR, TC40 | A new alert exists and a “created” notification is emitted. | Includes provider ingest, Verifi/RDR notification paths where enabled, and manual replay/test. |
-| `alert.updated` | Ethoca, CDRN, RDR, TC40 | The alert was updated in a way that should notify subscribers **and** it already has a matched charge. | **Not sent** if there is no matched charge id (unmatched alerts skip this event). |
-| `alert.refunded` | Ethoca, CDRN, RDR | The system treats the alert as refunded (or, on some Verifi paths, ingested already resolved/refunded). | **Does not apply to TC40.** Can arrive shortly after `alert.created` when an alert is delivered already resolved. |
-| `alert.matched` | Ethoca, CDRN, RDR, TC40 | The alert is **confirmed matched** to a **single** charge. | Payload includes **match** details; same charge re-saved does not re-fire. |
-| `alert.will_expire` | Ethoca, CDRN | Fires approximately **46-48 hours before** the alert expires, for eligible **WIP** alerts that still need attention. | **RDR** and **TC40** are not selected for this event. **At most once per alert** (deduped). |
-| `alert.within_refund_rules` | Ethoca, CDRN, RDR | Fires when an alert is **within** your configured **automation rules** (rules engine evaluation). | **Does not apply to TC40.** Not every delivery implies a later `alert.refunded` - a refund attempt can still **fail** downstream. No dedupe - repeated flows could send again. |
+| `alert.created` | Ethoca, CDRN, RDR | A new alert exists and a “created” notification is emitted. | Includes provider ingest, Verifi/RDR notification paths where enabled, and manual replay/test. **Not sent for live TC40 or SAFE reports.** See [TC40 and SAFE](#tc40-and-safe-fraud-reports). |
+| `alert.updated` | Ethoca, CDRN, RDR, TC40, SAFE | The alert was updated in a way that should notify subscribers **and** it already has a matched charge. | **Not sent** if there is no matched charge id (unmatched alerts skip this event). |
+| `alert.refunded` | Ethoca, CDRN, RDR | The system treats the alert as refunded (or, on some Verifi paths, ingested already resolved/refunded). | **Not sent for TC40 or SAFE.** Can arrive shortly after `alert.created` when an alert is delivered already resolved. |
+| `alert.matched` | Ethoca, CDRN, RDR, TC40, SAFE | The alert is **confirmed matched** to a **single** charge. | Payload includes **match** details; same charge re-saved does not re-fire. |
+| `alert.will_expire` | Ethoca, CDRN | Fires approximately **46-48 hours before** the alert expires, for eligible **WIP** alerts that still need attention. | **RDR**, **TC40** and **SAFE** are not selected for this event. **At most once per alert** (deduped). |
+| `alert.within_refund_rules` | Ethoca, CDRN, RDR | Fires when an alert is **within** your configured **automation rules** (rules engine evaluation). | **Not sent for TC40 or SAFE.** Not every delivery implies a later `alert.refunded` - a refund attempt can still **fail** downstream. No dedupe - repeated flows could send again. |
+
+---
+
+## TC40 and SAFE fraud reports
+
+TC40 (Visa) and SAFE (Mastercard) are fraud reports. You do not respond to them, so they follow different webhook rules:
+
+- **No `alert.created`.** Chargeblast does not send `alert.created` when a TC40 or SAFE report arrives.
+- **`alert.matched`, then `alert.updated`, after a match.** You receive these when Chargeblast matches the report to a transaction in your connected processor.
+- **No webhook if there is no match.** A report that Chargeblast cannot match to a transaction sends no webhook.
+
+To receive every TC40 and SAFE report, including unmatched ones, poll [Fetch Alerts](/api-reference/alerts/fetch-alerts) with `filter[type]=TC40,SAFE`. Pass `filter[startDate]` to fetch only reports created since your last poll:
+
+```bash
+curl "https://api.chargeblast.com/api/v3/alerts?filter[type]=TC40,SAFE&filter[startDate]=2026-12-01T00:00:00Z&per=100" \
+  -H "X-API-Key: YOUR_API_KEY"
+```
+
+Each alert in the response has the same fields as the webhook body. See [TC40 and SAFE payloads](/api-reference/webhooks/setup#tc40-and-safe-payloads) for which fields these reports usually include.
+
+<Note>
+  Test alerts that you send from the developer settings in the dashboard **do** send `alert.created`, including TC40 and SAFE test alerts. Live TC40 and SAFE reports do not. Do not use a test alert to check whether you will receive `alert.created` for these types.
+</Note>
 
 ---
 
@@ -42,7 +65,7 @@ For payload field definitions and authentication, see [Webhooks](/api-reference/
 
 ### `alert.created`
 
-Fires when an alert record is first created and a created-style notification should go to subscribers. Covers normal provider ingest, Verifi/RDR notification paths when enabled, and **manual replay or test** sends from tooling.
+Fires when an alert record is first created and a created-style notification should go to subscribers. Covers normal provider ingest, Verifi/RDR notification paths when enabled, and **manual replay or test** sends from tooling. **Not sent for live TC40 or SAFE reports.** To get those as they arrive, poll [Fetch Alerts](/api-reference/alerts/fetch-alerts) (see [TC40 and SAFE](#tc40-and-safe-fraud-reports)).
 
 ### `alert.updated`
 
@@ -50,19 +73,19 @@ Fires when an alert change should notify subscribers **and** the alert **already
 
 ### `alert.refunded`
 
-Fires when Chargeblast treats the alert as **refunded**, including cases where Verifi delivers the alert **already resolved/refunded**. Can appear in quick succession after `alert.created` when the inbound state is pre-resolved. **Not emitted for TC40.**
+Fires when Chargeblast treats the alert as **refunded**, including cases where Verifi delivers the alert **already resolved/refunded**. Can appear in quick succession after `alert.created` when the inbound state is pre-resolved. **Not emitted for TC40 or SAFE.**
 
 ### `alert.matched`
 
-Fires when the alert is **confirmed matched** to a **single** charge. The payload includes **match** metadata. Saving the **same** matched charge again without a meaningful change does **not** emit another `alert.matched`.
+Fires when the alert is **confirmed matched** to a **single** charge. The payload includes **match** metadata in the `match` field. For TC40 and SAFE, this is the first webhook you receive for the report. Saving the **same** matched charge again without a meaningful change does **not** emit another `alert.matched`.
 
 ### `alert.will_expire`
 
-**Ethoca and CDRN only.** A scheduled job emits this approximately **46-48 hours before** the alert expires, for eligible **WIP** alerts that still need attention. **RDR** and **TC40** are **not** included. Each alert receives this event **at most once** (deduped).
+**Ethoca and CDRN only.** A scheduled job emits this approximately **46-48 hours before** the alert expires, for eligible **WIP** alerts that still need attention. **RDR**, **TC40** and **SAFE** are **not** included. Each alert receives this event **at most once** (deduped).
 
 ### `alert.within_refund_rules`
 
-Fires when an alert is **within** your configured **automation rules** after the rules engine evaluates it (**Ethoca, CDRN, and RDR** only; **not TC40**). There is **no deduplication**; the same alert could receive this event again if the qualifying flow runs more than once. **Not every** `alert.within_refund_rules` is followed by `alert.refunded`; the refund step can still **fail** (or never run) even when this event fires.
+Fires when an alert is **within** your configured **automation rules** after the rules engine evaluates it (**Ethoca, CDRN, and RDR** only; **not TC40 or SAFE**). There is **no deduplication**; the same alert could receive this event again if the qualifying flow runs more than once. **Not every** `alert.within_refund_rules` is followed by `alert.refunded`; the refund step can still **fail** (or never run) even when this event fires.
 
 ### `deflection.created`
 
@@ -77,4 +100,5 @@ Fires when an existing deflection is updated for subscribers — typically a **C
 ## Related
 
 - [Webhooks](/api-reference/webhooks/setup) - Headers, body schema, signature verification
-- [Alert types](/reference/alert-types) - Ethoca, CDRN, RDR, TC40, and other networks
+- [Alert types](/reference/alert-types) - Ethoca, CDRN, RDR, TC40, SAFE, and other networks
+- [Fetch Alerts](/api-reference/alerts/fetch-alerts) - Poll for TC40 and SAFE reports
