@@ -729,6 +729,32 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/OrderUploadBody"
+                            },
+                            "example": {
+                                "orders": [
+                                    {
+                                        "id": "order_10482",
+                                        "amount": 4999,
+                                        "currency": "usd",
+                                        "transactionDate": "2026-11-18T14:32:05Z",
+                                        "status": "succeeded",
+                                        "brand": "visa",
+                                        "bin": "424242",
+                                        "last4": "4242",
+                                        "arn": "74537606322000123456789",
+                                        "authCode": "A1B2C3",
+                                        "descriptor": "EXAMPLESHOP",
+                                        "ip": "203.0.113.10",
+                                        "receipt": {
+                                            "productName": "Annual subscription",
+                                            "customerEmail": "jane@example.com",
+                                            "name": {
+                                                "givenName": "Jane",
+                                                "familyName": "Doe"
+                                            }
+                                        }
+                                    }
+                                ]
                             }
                         }
                     }
@@ -749,7 +775,7 @@
                     }
                 ],
                 "summary": "Upload Orders",
-                "description": "Upload orders to the chargeblast system. This will allow you to match disputes and chargebacks to the orders you have uploaded. Amount should be in cents, e.g. $19.99 => amount = 1999. This endpoint is rate limited to 100 requests every 10 seconds."
+                "description": "Upload orders so Chargeblast can match alerts and disputes to them. Send up to 100 orders per request. `amount` is in cents: $19.99 is `1999`.\n\nA `200` response means the orders were accepted and queued. They are saved a few moments later. If one order fails validation, the API answers `400` with the reason and saves none of the orders in that request. Sending an order again with the same `id` updates it. To check that an order was saved, read it back with [Get Order](/api-reference/sync-data/get-order).\n\n**Rate limit:** `POST` requests to the API share a limit of 200 requests every 10 seconds per API key. Over the limit, the API answers `429` with a `Retry-After` header. Retry after that delay, or the orders in that request are not saved.\n\n## Fields used for alert matching\n\nThe schema requires only `id`, `amount`, `currency`, `transactionDate` and `status`. An order with only these fields is saved, but it cannot be matched to an alert. Alert matching compares these order fields with the alert:\n\n- `arn`\n- `authCode`\n- `bin`\n- `last4`\n- `brand`\n- `descriptor`\n- `amount`, `currency` and `transactionDate`\n\nThe fields marked **Required for alert matching** are optional in the schema, so the API accepts an order without them. Send every one your processor gives you. `network_id` is also compared when you send it.\n\n**Descriptor:** send the statement descriptor only, as the cardholder sees it on the card statement. Do not add the city or country suffix that some processors append (for example, Adyen adds `LONDON GBR`). The descriptor is compared on its first 22 characters, ignoring case, spaces, `*`, `+` and `,`. A suffix makes it differ from the descriptor on the alert, so it will not match.\n\n## Fields used for Compelling Evidence 3.0\n\nAn order can be eligible for Visa Compelling Evidence 3.0 (CE3.0) only when Chargeblast has all of these:\n\n- **Merchant name, website and support phone:** `receipt.merchantInfo.name`, `receipt.merchantInfo.merchantReceiptContact.websiteForReceipt` (up to 100 characters) and `receipt.merchantInfo.merchantReceiptContact.phoneForReceipt`. If you leave `merchantInfo` out, these come from your Receipts profile in the dashboard.\n- **Product name:** `receipt.productName`, or a `productName` in `receipt.lineItems`.\n- **Customer IP address:** `ip`.\n- **One way to identify the customer:** `receipt.customerEmail`, `receipt.customerPhone`, or a billing or shipping address.\n\nEligibility makes an order available for CE3.0. It does not guarantee the outcome of a dispute.\n\n## Unknown fields are ignored\n\nFields that are not listed on this page are dropped without an error, and the response is still `200`. Check the names and the nesting. For example, `productName` must be inside `receipt`, and the card brand field is `brand`, not `cardBrand`."
             }
         },
         "/api/descriptors": {
@@ -1654,7 +1680,7 @@
                     "productName": {
                         "type": "string",
                         "nullable": false,
-                        "description": "The name of the product."
+                        "description": "The name of the product. Used for Compelling Evidence 3.0 and digital receipts."
                     },
                     "productDescription": {
                         "type": "string",
@@ -1685,32 +1711,33 @@
                     "amount",
                     "currency",
                     "id",
-                    "transactionDate"
+                    "transactionDate",
+                    "status"
                 ],
                 "properties": {
                     "ip": {
                         "type": "string",
                         "nullable": true,
-                        "description": "The ip address of the customer."
+                        "description": "The end customer's public IP address at checkout (IPv4 or IPv6). Used for Compelling Evidence 3.0. Never send your server's, a CDN's or a private IP. Leave it out on renewals your server starts. If you leave it out, Chargeblast reuses an IP it already has for the same `receipt.customerEmail`, if any."
                     },
                     "authCode": {
                         "type": "string",
                         "nullable": true,
-                        "description": "The authorization code of the charge. Used for matching purposes."
+                        "description": "**Required for alert matching.** The authorization code of the charge."
                     },
                     "amount": {
-                        "description": "The amount, in cents, of the order. For example, $19.99 would be 1999.",
+                        "description": "The amount, in cents, of the order. For example, $19.99 would be 1999. Used for alert matching.",
                         "format": "int64",
                         "type": "integer"
                     },
                     "bin": {
                         "nullable": true,
-                        "description": "First 6 digits of the card.",
+                        "description": "**Required for alert matching.** First 6 digits of the card. Must be exactly 6 digits.",
                         "type": "string"
                     },
                     "descriptor": {
                         "nullable": true,
-                        "description": "The billing descriptor of the charge.",
+                        "description": "**Required for alert matching.** The statement descriptor of the charge, exactly as the cardholder sees it. Do not add a city or country suffix (for example, Adyen's `LONDON GBR`).",
                         "type": "string"
                     },
                     "id": {
@@ -1719,14 +1746,14 @@
                     },
                     "currency": {
                         "type": "string",
-                        "description": "The 3 character currency (case insensitive). E.g. 'usd'."
+                        "description": "The 3 character currency (case insensitive). E.g. 'usd'. Used for alert matching."
                     },
                     "transactionDate": {
-                        "description": "The date of the charge either in yyyy-MM-dd'T'HH:mm:ssZ format or yyyy-MM-dd format.",
+                        "description": "The date of the charge either in yyyy-MM-dd'T'HH:mm:ssZ format or yyyy-MM-dd format. Used for alert matching. Send the full timestamp when you have it: a time of day gives a closer match than a date alone.",
                         "type": "string"
                     },
                     "brand": {
-                        "description": "The brand of the card (case insensitive). visa, mastercard, amex, discover. Other values will default to unknown",
+                        "description": "**Required for alert matching.** The card brand (case insensitive): `visa`, `mastercard`, `amex` or `discover`. Other values are stored as unknown.",
                         "nullable": true,
                         "type": "string"
                     },
@@ -1736,18 +1763,17 @@
                         "description": "If multiple gateways are used, the gateway of the transaction. Used for analytics only."
                     },
                     "arn": {
-                        "description": "The acquirer reference number of the charge, if available.",
+                        "description": "**Required for alert matching.** The acquirer reference number (ARN) of the charge.",
                         "type": "string",
                         "nullable": true
                     },
                     "status": {
-                        "description": "The status of the transaction. Should be either 'succeeded' or 'failed'",
-                        "nullable": true,
+                        "description": "The status of the transaction: `succeeded`, `success`, `failed`, `failure` or `pending` (lowercase). An order without a valid `status` is rejected.",
                         "type": "string"
                     },
                     "last4": {
                         "nullable": true,
-                        "description": "Last 4 digits of the card.",
+                        "description": "**Required for alert matching.** Last 4 digits of the card. Must be exactly 4 digits.",
                         "type": "string"
                     },
                     "refunded": {
@@ -1757,13 +1783,13 @@
                     },
                     "receipt": {
                         "$ref": "#/components/schemas/Receipt",
-                        "description": "Additional info on the transaction. Only required for digital receipts and compelling evidence (pre-dispute re-presentment).",
+                        "description": "Additional info on the transaction. Needed for digital receipts and Compelling Evidence 3.0.",
                         "type": "object"
                     },
                     "network_id": {
                         "type": "string",
                         "nullable": true,
-                        "description": "The network transaction identifier. Sometimes known as network_transaction_identifier. Example values: 'MAHAQMP03' (Mastercard), '306054697896273' (Visa)."
+                        "description": "The network transaction identifier. Sometimes known as network_transaction_identifier. Example values: 'MAHAQMP03' (Mastercard), '306054697896273' (Visa). Used for alert matching when present."
                     }
                 },
                 "type": "object"
@@ -1871,12 +1897,17 @@
                 "properties": {
                     "merchantInfo": {
                         "$ref": "#/components/schemas/merchantInfo",
-                        "description": "Override default merchant info. We recommend leaving this blank unless you are a merchant of record platform.",
+                        "description": "Overrides your Receipts profile for this order. We recommend leaving this blank unless you are a merchant of record platform. Compelling Evidence 3.0 needs a merchant `name`, `merchantReceiptContact.websiteForReceipt` and `merchantReceiptContact.phoneForReceipt`, from here or from your Receipts profile.",
                         "type": "object",
                         "nullable": true
                     },
+                    "productName": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The name of the product purchased. Used for Compelling Evidence 3.0 and digital receipts. Send this or `lineItems`."
+                    },
                     "lineItems": {
-                        "description": "Line items for the receipt.",
+                        "description": "Line items for the receipt. If you send line items without `receipt.productName`, at least one line item needs a `productName`, or the request is rejected.",
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/LineItem"
@@ -1884,12 +1915,13 @@
                     },
                     "customerEmail": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "description": "The customer's email address. Used for Compelling Evidence 3.0 and digital receipts. Send it trimmed and in lowercase."
                     },
                     "customerPhone": {
                         "type": "string",
                         "nullable": true,
-                        "description": "Phone number if applicable, e.g. +14016993099. String in any ISO format is acceptable."
+                        "description": "Phone number if applicable, e.g. +14016993099. String in any ISO format is acceptable. Used for Compelling Evidence 3.0 when there is no email."
                     },
                     "shippingAddress": {
                         "$ref": "#/components/schemas/Address",
@@ -1903,7 +1935,7 @@
                     },
                     "name": {
                         "$ref": "#/components/schemas/Name",
-                        "description": "The billing address of the customer.",
+                        "description": "The name of the customer.",
                         "type": "object"
                     }
                 }
